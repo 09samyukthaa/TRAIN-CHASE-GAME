@@ -5,6 +5,15 @@ const scoreEl = document.getElementById("scoreValue");
 const timerEl = document.getElementById("timerValue");
 const speedEl = document.getElementById("speedValue");
 
+const mainMenuEl = document.getElementById("mainMenu");
+const pauseOverlayEl = document.getElementById("pauseOverlay");
+const resultOverlayEl = document.getElementById("resultOverlay");
+const resultTitleEl = document.getElementById("resultTitle");
+const finalScoreEl = document.getElementById("finalScoreValue");
+const finalHopsEl = document.getElementById("finalHopsValue");
+const btnNextLevelEl = document.getElementById("btnNextLevel");
+const btnPauseEl = document.getElementById("btnPause");
+
 const GAME_WIDTH = canvas.width;
 const GAME_HEIGHT = canvas.height;
 const GROUND_Y = GAME_HEIGHT - 95;
@@ -90,6 +99,7 @@ const SoundFX = {
 const state = {
   level: 1,
   started: false,
+  paused: false,
   gameOver: false,
   won: false,
   score: 0,
@@ -162,10 +172,42 @@ function spawnParticles(x, y, color, count = 8) {
   }
 }
 
+function showMainMenu() {
+  state.started = false;
+  state.paused = false;
+  state.gameOver = false;
+  mainMenuEl.classList.remove("hidden");
+  pauseOverlayEl.classList.add("hidden");
+  resultOverlayEl.classList.add("hidden");
+  btnPauseEl.textContent = "Pause";
+}
+
+function togglePause() {
+  if (!state.started || state.gameOver) return;
+  state.paused = !state.paused;
+  pauseOverlayEl.classList.toggle("hidden", !state.paused);
+  btnPauseEl.textContent = state.paused ? "Resume" : "Pause";
+}
+
+function showResultOverlay() {
+  resultTitleEl.textContent = state.won
+    ? state.level === 1
+      ? "LEVEL 1 COMPLETE!"
+      : "YOU BEAT LEVEL 2!"
+    : "TIME'S UP! YOU LOSE";
+  resultTitleEl.style.color = state.won ? "#4ade80" : "#f87171";
+  finalScoreEl.textContent = Math.floor(state.score);
+  finalHopsEl.textContent = state.carHops;
+  btnNextLevelEl.classList.toggle("hidden", !(state.won && state.level === 1));
+  resultOverlayEl.classList.remove("hidden");
+}
+
 function loadLevel(levelNumber) {
+  SoundFX.init();
   state.level = levelNumber;
   state.gameOver = false;
   state.won = false;
+  state.paused = false;
   state.started = true;
   state.score = 0;
   state.carHops = 0;
@@ -183,6 +225,11 @@ function loadLevel(levelNumber) {
   state.player.onGround = true;
   scoreEl.textContent = "0";
   timerEl.textContent = "60";
+  btnPauseEl.textContent = "Pause";
+  mainMenuEl.classList.add("hidden");
+  pauseOverlayEl.classList.add("hidden");
+  resultOverlayEl.classList.add("hidden");
+  SoundFX.playWhistle();
 }
 
 function startGame() {
@@ -193,14 +240,23 @@ function startGame() {
     } else {
       loadLevel(state.level);
     }
-    SoundFX.playWhistle();
     return;
   }
   if (!state.started) {
-    state.started = true;
-    SoundFX.playWhistle();
+    loadLevel(state.level);
   }
 }
+
+document.getElementById("btnLevel1").addEventListener("click", () => loadLevel(1));
+document.getElementById("btnLevel2").addEventListener("click", () => loadLevel(2));
+btnPauseEl.addEventListener("click", togglePause);
+document.getElementById("btnRestart").addEventListener("click", () => loadLevel(state.level));
+document.getElementById("btnResume").addEventListener("click", togglePause);
+document.getElementById("btnPauseRestart").addEventListener("click", () => loadLevel(state.level));
+document.getElementById("btnPauseMenu").addEventListener("click", showMainMenu);
+btnNextLevelEl.addEventListener("click", () => loadLevel(2));
+document.getElementById("btnResultRestart").addEventListener("click", () => loadLevel(state.level));
+document.getElementById("btnResultMenu").addEventListener("click", showMainMenu);
 
 window.addEventListener("keydown", (event) => {
   if (event.code === "Space") {
@@ -223,6 +279,9 @@ window.addEventListener("keydown", (event) => {
       spawnParticles(state.player.x, state.player.y, "#cbd5e1", 6);
     }
   }
+  if (event.code === "KeyP" || event.code === "Escape") {
+    togglePause();
+  }
   if (event.code === "KeyR" && state.started) {
     event.preventDefault();
     state.gameOver = true;
@@ -239,6 +298,9 @@ window.addEventListener("keydown", (event) => {
 });
 
 window.addEventListener("keyup", (event) => {
+  if (event.code === "KeyP" || event.code === "Escape") {
+    togglePause();
+  }
   if (event.code === "KeyR" && state.started) {
     event.preventDefault();
     state.gameOver = true;
@@ -255,7 +317,7 @@ window.addEventListener("keyup", (event) => {
 canvas.addEventListener("click", startGame);
 
 function update(dt) {
-  if (!state.started || state.gameOver) {
+  if (!state.started || state.paused || state.gameOver) {
     return;
   }
 
@@ -294,12 +356,14 @@ function update(dt) {
   if (state.score >= targetScore && state.carHops >= targetHops) {
     state.won = true;
     state.gameOver = true;
+    showResultOverlay();
     return;
   }
 
   if (state.timeLeft <= 0) {
     state.won = false;
     state.gameOver = true;
+    showResultOverlay();
     return;
   }
 
@@ -1047,7 +1111,6 @@ function render() {
   drawParticles();
   ctx.restore();
   drawCanvasHUD();
-  drawStartOverlay();
 }
 
 function gameLoop(timestamp) {

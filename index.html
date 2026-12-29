@@ -15,10 +15,45 @@
         <span>TIME: <strong id="timerValue">60</strong>s</span>
         <span>SPEED: <strong id="speedValue">0</strong> km/h</span>
       </div>
+      <div class="header-controls">
+        <button id="btnPause" class="btn btn-secondary" type="button">Pause</button>
+        <button id="btnRestart" class="btn btn-secondary" type="button">Restart</button>
+      </div>
     </header>
 
     <div class="canvas-container">
       <canvas id="gameCanvas" width="900" height="500"></canvas>
+
+      <div id="mainMenu" class="overlay">
+        <h2>TRAIN CHASE</h2>
+        <p class="overlay-subtitle">Reach the target score &amp; hop across train cars before time runs out!</p>
+        <div class="menu-buttons">
+          <button id="btnLevel1" class="btn btn-primary" type="button">Play Level 1</button>
+          <button id="btnLevel2" class="btn btn-accent" type="button">Play Level 2</button>
+        </div>
+      </div>
+
+      <div id="pauseOverlay" class="overlay hidden">
+        <h2>PAUSED</h2>
+        <div class="menu-buttons">
+          <button id="btnResume" class="btn btn-primary" type="button">Resume</button>
+          <button id="btnPauseRestart" class="btn btn-secondary" type="button">Restart</button>
+          <button id="btnPauseMenu" class="btn btn-secondary" type="button">Main Menu</button>
+        </div>
+      </div>
+
+      <div id="resultOverlay" class="overlay hidden">
+        <h2 id="resultTitle">LEVEL 1 COMPLETE!</h2>
+        <p class="result-stats">
+          Final Score: <strong id="finalScoreValue">0</strong> &bull;
+          Car Hops: <strong id="finalHopsValue">0</strong>
+        </p>
+        <div class="menu-buttons">
+          <button id="btnNextLevel" class="btn btn-primary hidden" type="button">Next Level (Level 2)</button>
+          <button id="btnResultRestart" class="btn btn-accent" type="button">Restart</button>
+          <button id="btnResultMenu" class="btn btn-secondary" type="button">Main Menu</button>
+        </div>
+      </div>
     </div>
 
     <footer class="game-footer">
