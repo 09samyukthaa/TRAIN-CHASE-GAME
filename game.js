@@ -195,8 +195,40 @@ function update(dt) {
   }
 
   for (let i = state.obstacles.length - 1; i >= 0; i--) {
-    state.obstacles[i].x -= state.speed * dt;
-    if (state.obstacles[i].x + state.obstacles[i].width < -20) {
+    const obs = state.obstacles[i];
+    obs.x -= state.speed * dt;
+
+    // Player vs obstacle collision (prevent passing through, allow landing on top)
+    const halfW = player.width / 2;
+    const pLeft = player.x - halfW;
+    const pRight = player.x + halfW;
+    const pTop = player.y - player.height;
+    const pBottom = player.y;
+
+    const obsTop = obs.y - obs.height;
+    const obsRight = obs.x + obs.width;
+
+    if (pRight > obs.x && pLeft < obsRight && pBottom > obsTop && pTop < obs.y) {
+      if (player.vy >= 0 && prevY <= obsTop + 10) {
+        // Land on top of obstacle
+        player.y = obsTop;
+        player.vy = 0;
+        player.onGround = true;
+        player.x = Math.max(player.minX, player.x - state.speed * dt);
+      } else {
+        // Push player out horizontally so they cannot pass through
+        const overlapLeft = pRight - obs.x;
+        const overlapRight = obsRight - pLeft;
+        if (overlapLeft < overlapRight) {
+          player.x = obs.x - halfW;
+        } else {
+          player.x = obsRight + halfW;
+        }
+        player.vx = 0;
+      }
+    }
+
+    if (obs.x + obs.width < -20) {
       state.obstacles.splice(i, 1);
     }
   }
