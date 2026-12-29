@@ -2,6 +2,7 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 const scoreEl = document.getElementById("scoreValue");
+const timerEl = document.getElementById("timerValue");
 const speedEl = document.getElementById("speedValue");
 
 const GAME_WIDTH = canvas.width;
@@ -11,7 +12,9 @@ const TRACK_Y = GROUND_Y + 12;
 
 const state = {
   started: false,
+  gameOver: false,
   score: 0,
+  timeLeft: 60,
   speed: 260,
   trackOffset: 0,
   cloudOffset: 0,
@@ -60,6 +63,22 @@ const STARS = [
 ];
 
 function startGame() {
+  if (state.gameOver) {
+    state.gameOver = false;
+    state.started = true;
+    state.score = 0;
+    state.timeLeft = 60;
+    state.obstacles = [];
+    state.obstacleTimer = 1.5;
+    state.player.x = 520;
+    state.player.y = TRACK_Y;
+    state.player.vx = 0;
+    state.player.vy = 0;
+    state.player.onGround = true;
+    scoreEl.textContent = "0";
+    timerEl.textContent = "60";
+    return;
+  }
   if (!state.started) {
     state.started = true;
   }
@@ -68,7 +87,7 @@ function startGame() {
 window.addEventListener("keydown", (event) => {
   if (event.code === "Space") {
     event.preventDefault();
-    if (!state.started) {
+    if (!state.started || state.gameOver) {
       startGame();
     } else if (state.player.onGround) {
       state.player.vy = state.player.jumpForce;
@@ -104,7 +123,7 @@ window.addEventListener("keyup", (event) => {
 canvas.addEventListener("click", startGame);
 
 function update(dt) {
-  if (!state.started) {
+  if (!state.started || state.gameOver) {
     return;
   }
 
@@ -117,6 +136,16 @@ function update(dt) {
   state.trainBobPhase += dt * 14;
   state.player.runPhase += dt * 16;
   state.score += dt * 10;
+  state.timeLeft = Math.max(0, state.timeLeft - dt);
+
+  scoreEl.textContent = Math.floor(state.score);
+  timerEl.textContent = Math.ceil(state.timeLeft);
+  speedEl.textContent = Math.round(state.speed * 0.35);
+
+  if (state.timeLeft <= 0) {
+    state.gameOver = true;
+    return;
+  }
 
   // Smooth horizontal player movement
   const { player, input } = state;
@@ -650,7 +679,45 @@ function drawObstacles() {
   }
 }
 
+function drawCanvasHUD() {
+  ctx.save();
+  ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
+  ctx.fillRect(16, 16, 150, 36);
+  ctx.fillRect(GAME_WIDTH - 166, 16, 150, 36);
+
+  ctx.font = "bold 16px Segoe UI, sans-serif";
+  ctx.textBaseline = "middle";
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillText(`SCORE: ${Math.floor(state.score)}`, 28, 34);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = state.timeLeft <= 10 ? "#f87171" : "#facc15";
+  ctx.fillText(`TIME: ${Math.ceil(state.timeLeft)}s`, GAME_WIDTH - 28, 34);
+  ctx.restore();
+}
+
 function drawStartOverlay() {
+  if (state.gameOver) {
+    ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
+    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 36px Segoe UI, sans-serif";
+    ctx.fillText("TIME'S UP!", GAME_WIDTH / 2, GAME_HEIGHT / 2 - 30);
+
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "bold 22px Segoe UI, sans-serif";
+    ctx.fillText(`FINAL SCORE: ${Math.floor(state.score)}`, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 8);
+
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "18px Segoe UI, sans-serif";
+    ctx.fillText("Press SPACE or Click to Restart", GAME_WIDTH / 2, GAME_HEIGHT / 2 + 44);
+    return;
+  }
+
   if (state.started) {
     return;
   }
@@ -675,6 +742,7 @@ function render() {
   drawTrain();
   drawObstacles();
   drawPlayer();
+  drawCanvasHUD();
   drawStartOverlay();
 }
 
