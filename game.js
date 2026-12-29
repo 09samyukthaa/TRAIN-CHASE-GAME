@@ -239,19 +239,23 @@ function update(dt) {
   // Spawn & update obstacles
   state.obstacleTimer -= dt;
   if (state.obstacleTimer <= 0) {
-    const types = ["crate", "barrel", "barrier"];
+    const types = state.level === 2 ? ["crate", "barrel", "barrier", "drone"] : ["crate", "barrel", "barrier", "drone"];
     const type = types[Math.floor(Math.random() * types.length)];
     const sizes = {
       crate: { width: 34, height: 34 },
       barrel: { width: 26, height: 36 },
       barrier: { width: 42, height: 38 },
+      drone: { width: 36, height: 22 },
     };
     state.obstacles.push({
       type,
       x: GAME_WIDTH + 40,
-      y: TRACK_Y,
+      y: type === "drone" ? TRACK_Y - 28 : TRACK_Y,
+      baseY: TRACK_Y - 28,
       width: sizes[type].width,
       height: sizes[type].height,
+      phase: Math.random() * Math.PI * 2,
+      extraVx: type === "drone" ? 70 : type === "barrel" && state.level === 2 ? 45 : 0,
     });
     state.obstacleTimer =
       state.level === 2 ? 0.85 + Math.random() * 0.9 : 1.4 + Math.random() * 1.4;
@@ -259,7 +263,11 @@ function update(dt) {
 
   for (let i = state.obstacles.length - 1; i >= 0; i--) {
     const obs = state.obstacles[i];
-    obs.x -= state.speed * dt;
+    obs.phase += dt * 4.5;
+    obs.x -= (state.speed + obs.extraVx) * dt;
+    if (obs.type === "drone") {
+      obs.y = obs.baseY + Math.sin(obs.phase) * 24;
+    }
 
     // Player vs obstacle collision (prevent passing through, allow landing on top)
     const halfW = player.width / 2;
@@ -742,6 +750,22 @@ function drawObstacles() {
       ctx.beginPath();
       ctx.arc(obs.x + obs.width / 2, topY + 3, 4, 0, Math.PI * 2);
       ctx.fill();
+    } else if (obs.type === "drone") {
+      // Hovering moving drone obstacle
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(obs.x, topY + 4, obs.width, obs.height - 6);
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillRect(obs.x + 4, topY, obs.width - 8, 4);
+
+      // Glowing red sensor eye
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.arc(obs.x + 8, topY + obs.height / 2, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Thruster glow
+      ctx.fillStyle = "rgba(56, 189, 248, 0.7)";
+      ctx.fillRect(obs.x + 10, obs.y - 2, obs.width - 20, 3);
     }
   }
 }
