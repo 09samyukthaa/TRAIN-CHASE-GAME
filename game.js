@@ -21,6 +21,8 @@ const state = {
   wheelAngle: 0,
   trainBobPhase: 0,
   smokePuffs: [],
+  obstacles: [],
+  obstacleTimer: 1.5,
   player: {
     x: 520,
     y: TRACK_Y,
@@ -170,6 +172,33 @@ function update(dt) {
     player.y = TRACK_Y;
     player.vy = 0;
     player.onGround = true;
+  }
+
+  // Spawn & update obstacles
+  state.obstacleTimer -= dt;
+  if (state.obstacleTimer <= 0) {
+    const types = ["crate", "barrel", "barrier"];
+    const type = types[Math.floor(Math.random() * types.length)];
+    const sizes = {
+      crate: { width: 34, height: 34 },
+      barrel: { width: 26, height: 36 },
+      barrier: { width: 42, height: 38 },
+    };
+    state.obstacles.push({
+      type,
+      x: GAME_WIDTH + 40,
+      y: TRACK_Y,
+      width: sizes[type].width,
+      height: sizes[type].height,
+    });
+    state.obstacleTimer = 1.4 + Math.random() * 1.4;
+  }
+
+  for (let i = state.obstacles.length - 1; i >= 0; i--) {
+    state.obstacles[i].x -= state.speed * dt;
+    if (state.obstacles[i].x + state.obstacles[i].width < -20) {
+      state.obstacles.splice(i, 1);
+    }
   }
 
   // Spawn & update chimney smoke puffs
@@ -539,6 +568,56 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawObstacles() {
+  for (const obs of state.obstacles) {
+    const topY = obs.y - obs.height;
+
+    if (obs.type === "crate") {
+      // Wooden crate
+      ctx.fillStyle = "#b45309";
+      ctx.fillRect(obs.x, topY, obs.width, obs.height);
+      ctx.strokeStyle = "#78350f";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(obs.x + 1.5, topY + 1.5, obs.width - 3, obs.height - 3);
+      ctx.beginPath();
+      ctx.moveTo(obs.x + 3, topY + 3);
+      ctx.lineTo(obs.x + obs.width - 3, obs.y - 3);
+      ctx.moveTo(obs.x + obs.width - 3, topY + 3);
+      ctx.lineTo(obs.x + 3, obs.y - 3);
+      ctx.stroke();
+    } else if (obs.type === "barrel") {
+      // Metal barrel
+      ctx.fillStyle = "#dc2626";
+      ctx.fillRect(obs.x, topY + 2, obs.width, obs.height - 4);
+      ctx.fillStyle = "#991b1b";
+      ctx.fillRect(obs.x - 1, topY, obs.width + 2, 4);
+      ctx.fillRect(obs.x - 1, obs.y - 4, obs.width + 2, 4);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(obs.x, topY + 11, obs.width, 3);
+      ctx.fillRect(obs.x, topY + 22, obs.width, 3);
+    } else if (obs.type === "barrier") {
+      // Railway warning barrier
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(obs.x + 4, topY + 10, 5, obs.height - 10);
+      ctx.fillRect(obs.x + obs.width - 9, topY + 10, 5, obs.height - 10);
+
+      // Striped warning board
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(obs.x, topY + 6, obs.width, 14);
+      ctx.fillStyle = "#ef4444";
+      for (let sx = 0; sx < obs.width; sx += 12) {
+        ctx.fillRect(obs.x + sx, topY + 6, 6, 14);
+      }
+
+      // Warning beacon
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(obs.x + obs.width / 2, topY + 3, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
 function drawStartOverlay() {
   if (state.started) {
     return;
@@ -562,6 +641,7 @@ function render() {
   drawBackground();
   drawTracks();
   drawTrain();
+  drawObstacles();
   drawPlayer();
   drawStartOverlay();
 }
