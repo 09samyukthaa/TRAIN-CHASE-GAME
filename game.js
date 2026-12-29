@@ -27,6 +27,7 @@ const state = {
   poleOffset: 0,
   wheelAngle: 0,
   trainBobPhase: 0,
+  trainSwayPhase: 0,
   smokePuffs: [],
   obstacles: [],
   obstacleTimer: 1.5,
@@ -159,6 +160,7 @@ function update(dt) {
   state.poleOffset = (state.poleOffset + state.speed * 0.78 * dt) % 220;
   state.wheelAngle = (state.wheelAngle + (state.speed / 12) * dt) % (Math.PI * 2);
   state.trainBobPhase += dt * 14;
+  state.trainSwayPhase += dt * 1.8;
   state.player.runPhase += dt * 16;
   state.score += dt * 10;
   state.timeLeft = Math.max(0, state.timeLeft - dt);
@@ -206,13 +208,7 @@ function update(dt) {
 
   // Check landing on train car roofs when falling
   if (player.vy >= 0) {
-    const bob = Math.sin(state.trainBobPhase) * 1.4;
-    const platforms = [
-      { x: 42, width: 110, y: TRACK_Y - 59 + bob },
-      { x: 166, width: 110, y: TRACK_Y - 59 + bob },
-      { x: 290, width: 142, y: TRACK_Y - 58 + bob },
-      { x: 293, width: 60, y: TRACK_Y - 86 + bob },
-    ];
+    const platforms = getTrainPlatforms();
 
     for (const platform of platforms) {
       if (
@@ -530,10 +526,40 @@ function drawSmoke() {
   }
 }
 
+function getTrainCars() {
+  const bob = state.started ? Math.sin(state.trainBobPhase) * 1.6 : 0;
+  const surge = state.started ? Math.sin(state.trainSwayPhase) * 10 : 0;
+
+  return {
+    bob,
+    surge,
+    cars: [
+      { x: 16 + surge, y: TRACK_Y - 52 + bob, width: 88, height: 42, color: "#0f766e", accent: "#5eead4" },
+      { x: 130 + surge, y: TRACK_Y - 62 + bob, width: 92, height: 52, color: "#2563eb", accent: "#93c5fd" },
+      { x: 250 + surge, y: TRACK_Y - 50 + bob, width: 88, height: 40, color: "#1d4ed8", accent: "#93c5fd" },
+    ],
+    locoX: 368 + surge,
+    locoY: TRACK_Y - 58 + bob,
+  };
+}
+
+function getTrainPlatforms() {
+  const { cars, locoX, locoY } = getTrainCars();
+  const platforms = cars.map((car) => ({
+    x: car.x,
+    width: car.width,
+    y: car.y - 5,
+  }));
+
+  platforms.push({ x: locoX, width: 142, y: locoY });
+  platforms.push({ x: locoX + 3, width: 60, y: locoY - 28 });
+  return platforms;
+}
+
 function drawTrainCar(x, y, width, height, color, accentColor) {
   // Coupler bar
   ctx.fillStyle = "#475569";
-  ctx.fillRect(x + width, y + height - 14, 14, 5);
+  ctx.fillRect(x + width, y + height - 14, 28, 4);
 
   // Car body
   ctx.fillStyle = color;
@@ -563,17 +589,14 @@ function drawTrainCar(x, y, width, height, color, accentColor) {
 }
 
 function drawTrain() {
-  const bob = state.started ? Math.sin(state.trainBobPhase) * 1.4 : 0;
+  const { cars, locoX, locoY } = getTrainCars();
 
   drawSmoke();
 
-  // Trailing cars (left to right)
-  drawTrainCar(42, TRACK_Y - 54 + bob, 110, 44, "#2563eb", "#93c5fd");
-  drawTrainCar(166, TRACK_Y - 54 + bob, 110, 44, "#1d4ed8", "#93c5fd");
-
-  // Locomotive
-  const locoX = 290;
-  const locoY = TRACK_Y - 58 + bob;
+  // Trailing cars (left to right) with wider gaps and varied heights
+  for (const car of cars) {
+    drawTrainCar(car.x, car.y, car.width, car.height, car.color, car.accent);
+  }
 
   // Main boiler & body
   ctx.fillStyle = "#ef4444";
