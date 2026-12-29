@@ -18,6 +18,9 @@ const state = {
   mountainOffset: 0,
   hillOffset: 0,
   poleOffset: 0,
+  wheelAngle: 0,
+  trainBobPhase: 0,
+  smokePuffs: [],
   lastTime: 0,
 };
 
@@ -58,7 +61,32 @@ function update(dt) {
   state.mountainOffset = (state.mountainOffset + state.speed * 0.14 * dt) % 300;
   state.hillOffset = (state.hillOffset + state.speed * 0.32 * dt) % 240;
   state.poleOffset = (state.poleOffset + state.speed * 0.78 * dt) % 220;
+  state.wheelAngle = (state.wheelAngle + (state.speed / 12) * dt) % (Math.PI * 2);
+  state.trainBobPhase += dt * 14;
   state.score += dt * 10;
+
+  // Spawn & update chimney smoke puffs
+  if (Math.random() < dt * 8) {
+    state.smokePuffs.push({
+      x: 416,
+      y: TRACK_Y - 82,
+      r: 5 + Math.random() * 4,
+      alpha: 0.65,
+      vx: -state.speed * 0.45 - Math.random() * 25,
+      vy: -28 - Math.random() * 18,
+    });
+  }
+
+  for (let i = state.smokePuffs.length - 1; i >= 0; i--) {
+    const puff = state.smokePuffs[i];
+    puff.x += puff.vx * dt;
+    puff.y += puff.vy * dt;
+    puff.r += dt * 12;
+    puff.alpha -= dt * 0.45;
+    if (puff.alpha <= 0) {
+      state.smokePuffs.splice(i, 1);
+    }
+  }
   state.score += dt * 10;
 
   scoreEl.textContent = Math.floor(state.score);
@@ -184,33 +212,149 @@ function drawTracks() {
   ctx.fillRect(0, TRACK_Y + 14, GAME_WIDTH, 1.5);
 }
 
-function drawTrainPreview() {
-  const trainX = 110;
-  const trainY = TRACK_Y - 58;
+function drawWheel(x, y, radius) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(state.wheelAngle);
 
-  // Train body
+  // Outer tire
+  ctx.fillStyle = "#cbd5e1";
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Inner rim
+  ctx.fillStyle = "#334155";
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.68, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rotating spokes
+  ctx.strokeStyle = "#94a3b8";
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    const angle = (i * Math.PI) / 4;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(angle) * -radius * 0.65, Math.sin(angle) * -radius * 0.65);
+    ctx.lineTo(Math.cos(angle) * radius * 0.65, Math.sin(angle) * radius * 0.65);
+    ctx.stroke();
+  }
+
+  // Center hub
+  ctx.fillStyle = "#f8fafc";
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.25, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawSmoke() {
+  for (const puff of state.smokePuffs) {
+    ctx.fillStyle = `rgba(203, 213, 225, ${puff.alpha})`;
+    ctx.beginPath();
+    ctx.arc(puff.x, puff.y, puff.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawTrainCar(x, y, width, height, color, accentColor) {
+  // Coupler bar
+  ctx.fillStyle = "#475569";
+  ctx.fillRect(x + width, y + height - 14, 14, 5);
+
+  // Car body
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, width, height);
+
+  // Roof
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(x - 2, y - 5, width + 4, 6);
+
+  // Accent stripe
+  ctx.fillStyle = accentColor;
+  ctx.fillRect(x, y + height - 16, width, 5);
+
+  // Windows
+  ctx.fillStyle = "#fef08a";
+  const winCount = 3;
+  const winGap = (width - 24) / winCount;
+  for (let i = 0; i < winCount; i++) {
+    ctx.fillRect(x + 14 + i * winGap, y + 10, 20, 14);
+  }
+
+  // Bogie frame & wheels
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(x + 10, y + height, width - 20, 5);
+  drawWheel(x + 24, TRACK_Y - 2, 10);
+  drawWheel(x + width - 24, TRACK_Y - 2, 10);
+}
+
+function drawTrain() {
+  const bob = state.started ? Math.sin(state.trainBobPhase) * 1.4 : 0;
+
+  drawSmoke();
+
+  // Trailing cars (left to right)
+  drawTrainCar(42, TRACK_Y - 54 + bob, 110, 44, "#2563eb", "#93c5fd");
+  drawTrainCar(166, TRACK_Y - 54 + bob, 110, 44, "#1d4ed8", "#93c5fd");
+
+  // Locomotive
+  const locoX = 290;
+  const locoY = TRACK_Y - 58 + bob;
+
+  // Main boiler & body
   ctx.fillStyle = "#ef4444";
-  ctx.fillRect(trainX, trainY, 150, 52);
+  ctx.fillRect(locoX, locoY, 142, 48);
+
+  // Gold/yellow trim stripe
+  ctx.fillStyle = "#facc15";
+  ctx.fillRect(locoX, locoY + 34, 142, 4);
 
   // Cabin
   ctx.fillStyle = "#dc2626";
-  ctx.fillRect(trainX + 12, trainY - 26, 56, 26);
+  ctx.fillRect(locoX + 6, locoY - 24, 54, 24);
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(locoX + 3, locoY - 28, 60, 5);
 
-  // Window
+  // Cabin window
   ctx.fillStyle = "#38bdf8";
-  ctx.fillRect(trainX + 24, trainY - 18, 32, 14);
+  ctx.fillRect(locoX + 16, locoY - 17, 34, 13);
 
   // Chimney
   ctx.fillStyle = "#1e293b";
-  ctx.fillRect(trainX + 114, trainY - 20, 18, 20);
+  ctx.fillRect(locoX + 114, locoY - 22, 18, 22);
+  ctx.fillRect(locoX + 111, locoY - 25, 24, 4);
 
-  // Wheels
-  ctx.fillStyle = "#cbd5e1";
-  for (const offset of [28, 75, 122]) {
-    ctx.beginPath();
-    ctx.arc(trainX + offset, TRACK_Y - 2, 10, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  // Cowcatcher (front bumper)
+  ctx.fillStyle = "#475569";
+  ctx.beginPath();
+  ctx.moveTo(locoX + 142, locoY + 30);
+  ctx.lineTo(locoX + 160, locoY + 48);
+  ctx.lineTo(locoX + 142, locoY + 48);
+  ctx.closePath();
+  ctx.fill();
+
+  // Headlight & beam
+  ctx.fillStyle = "#fef08a";
+  ctx.fillRect(locoX + 140, locoY + 12, 6, 10);
+
+  const beam = ctx.createLinearGradient(locoX + 146, 0, locoX + 310, 0);
+  beam.addColorStop(0, "rgba(254, 240, 138, 0.35)");
+  beam.addColorStop(1, "rgba(254, 240, 138, 0)");
+  ctx.fillStyle = beam;
+  ctx.beginPath();
+  ctx.moveTo(locoX + 146, locoY + 14);
+  ctx.lineTo(locoX + 310, locoY - 12);
+  ctx.lineTo(locoX + 310, locoY + 44);
+  ctx.lineTo(locoX + 146, locoY + 20);
+  ctx.closePath();
+  ctx.fill();
+
+  // Locomotive wheels
+  drawWheel(locoX + 26, TRACK_Y - 2, 11);
+  drawWheel(locoX + 74, TRACK_Y - 2, 11);
+  drawWheel(locoX + 120, TRACK_Y - 2, 11);
 }
 
 function drawStartOverlay() {
@@ -235,7 +379,7 @@ function render() {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   drawBackground();
   drawTracks();
-  drawTrainPreview();
+  drawTrain();
   drawStartOverlay();
 }
 
