@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Train Chase Game</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="game-wrapper">
+    <header class="game-header">
+      <h1>TRAIN CHASE</h1>
+      <div class="hud">
+        <span>SCORE: <strong id="scoreValue">0</strong></span>
+        <span>SPEED: <strong id="speedValue">0</strong> km/h</span>
+      </div>
+    </header>
+
+    <div class="canvas-container">
+      <canvas id="gameCanvas" width="900" height="500"></canvas>
+    </div>
+
+    <footer class="game-footer">
+      <p>Press <kbd>SPACE</kbd> or <kbd>Click</kbd> to start &bull; Use <kbd>&uarr;</kbd> / <kbd>&darr;</kbd> to move</p>
+    </footer>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
