@@ -9,10 +9,12 @@ const GAME_WIDTH = canvas.width;
 const GAME_HEIGHT = canvas.height;
 const GROUND_Y = GAME_HEIGHT - 95;
 const TRACK_Y = GROUND_Y + 12;
+const LEVEL_1_TARGET_SCORE = 300;
 
 const state = {
   started: false,
   gameOver: false,
+  won: false,
   score: 0,
   timeLeft: 60,
   speed: 260,
@@ -65,6 +67,7 @@ const STARS = [
 function startGame() {
   if (state.gameOver) {
     state.gameOver = false;
+    state.won = false;
     state.started = true;
     state.score = 0;
     state.timeLeft = 60;
@@ -101,6 +104,11 @@ window.addEventListener("keydown", (event) => {
       state.player.onGround = false;
     }
   }
+  if (event.code === "KeyR" && state.started) {
+    event.preventDefault();
+    state.gameOver = true;
+    startGame();
+  }
   if (event.code === "ArrowLeft" || event.code === "KeyA") {
     event.preventDefault();
     state.input.left = true;
@@ -112,6 +120,11 @@ window.addEventListener("keydown", (event) => {
 });
 
 window.addEventListener("keyup", (event) => {
+  if (event.code === "KeyR" && state.started) {
+    event.preventDefault();
+    state.gameOver = true;
+    startGame();
+  }
   if (event.code === "ArrowLeft" || event.code === "KeyA") {
     state.input.left = false;
   }
@@ -142,7 +155,14 @@ function update(dt) {
   timerEl.textContent = Math.ceil(state.timeLeft);
   speedEl.textContent = Math.round(state.speed * 0.35);
 
+  if (state.score >= LEVEL_1_TARGET_SCORE) {
+    state.won = true;
+    state.gameOver = true;
+    return;
+  }
+
   if (state.timeLeft <= 0) {
+    state.won = false;
     state.gameOver = true;
     return;
   }
@@ -700,13 +720,17 @@ function drawCanvasHUD() {
 
 function drawStartOverlay() {
   if (state.gameOver) {
-    ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
+    ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
     ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
     ctx.textAlign = "center";
-    ctx.fillStyle = "#f8fafc";
+    ctx.fillStyle = state.won ? "#4ade80" : "#f87171";
     ctx.font = "bold 36px Segoe UI, sans-serif";
-    ctx.fillText("TIME'S UP!", GAME_WIDTH / 2, GAME_HEIGHT / 2 - 30);
+    ctx.fillText(
+      state.won ? "LEVEL 1 COMPLETE!" : "TIME'S UP! YOU LOSE",
+      GAME_WIDTH / 2,
+      GAME_HEIGHT / 2 - 30
+    );
 
     ctx.fillStyle = "#38bdf8";
     ctx.font = "bold 22px Segoe UI, sans-serif";
@@ -714,7 +738,7 @@ function drawStartOverlay() {
 
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "18px Segoe UI, sans-serif";
-    ctx.fillText("Press SPACE or Click to Restart", GAME_WIDTH / 2, GAME_HEIGHT / 2 + 44);
+    ctx.fillText("Press SPACE, R, or Click to Restart", GAME_WIDTH / 2, GAME_HEIGHT / 2 + 44);
     return;
   }
 
