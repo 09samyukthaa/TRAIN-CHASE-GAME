@@ -24,9 +24,19 @@ const state = {
   player: {
     x: 520,
     y: TRACK_Y,
+    vx: 0,
+    speed: 240,
+    accel: 1600,
+    friction: 1200,
+    minX: 470,
+    maxX: GAME_WIDTH - 40,
     width: 24,
     height: 40,
     runPhase: 0,
+  },
+  input: {
+    left: false,
+    right: false,
   },
   lastTime: 0,
 };
@@ -54,6 +64,23 @@ window.addEventListener("keydown", (event) => {
     event.preventDefault();
     startGame();
   }
+  if (event.code === "ArrowLeft" || event.code === "KeyA") {
+    event.preventDefault();
+    state.input.left = true;
+  }
+  if (event.code === "ArrowRight" || event.code === "KeyD") {
+    event.preventDefault();
+    state.input.right = true;
+  }
+});
+
+window.addEventListener("keyup", (event) => {
+  if (event.code === "ArrowLeft" || event.code === "KeyA") {
+    state.input.left = false;
+  }
+  if (event.code === "ArrowRight" || event.code === "KeyD") {
+    state.input.right = false;
+  }
 });
 
 canvas.addEventListener("click", startGame);
@@ -72,6 +99,24 @@ function update(dt) {
   state.trainBobPhase += dt * 14;
   state.player.runPhase += dt * 16;
   state.score += dt * 10;
+
+  // Smooth horizontal player movement
+  const { player, input } = state;
+  const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+
+  if (moveDir !== 0) {
+    player.vx += moveDir * player.accel * dt;
+    player.vx = Math.max(-player.speed, Math.min(player.speed, player.vx));
+  } else {
+    const decel = player.friction * dt;
+    if (Math.abs(player.vx) <= decel) {
+      player.vx = 0;
+    } else {
+      player.vx -= Math.sign(player.vx) * decel;
+    }
+  }
+
+  player.x = Math.max(player.minX, Math.min(player.maxX, player.x + player.vx * dt));
 
   // Spawn & update chimney smoke puffs
   if (Math.random() < dt * 8) {
