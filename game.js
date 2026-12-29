@@ -32,6 +32,7 @@ const state = {
   wheelAngle: 0,
   trainBobPhase: 0,
   trainSwayPhase: 0,
+  prevTrainSurge: 0,
   smokePuffs: [],
   obstacles: [],
   obstacleTimer: 1.5,
@@ -43,7 +44,7 @@ const state = {
     speed: 240,
     accel: 1600,
     friction: 1200,
-    jumpForce: -520,
+    jumpForce: -560,
     gravity: 1400,
     onGround: true,
     minX: 48,
@@ -167,6 +168,9 @@ function update(dt) {
   state.wheelAngle = (state.wheelAngle + (state.speed / 12) * dt) % (Math.PI * 2);
   state.trainBobPhase += dt * 14;
   state.trainSwayPhase += dt * 1.8;
+  const currentSurge = Math.sin(state.trainSwayPhase) * 10;
+  const deltaSurge = currentSurge - state.prevTrainSurge;
+  state.prevTrainSurge = currentSurge;
   state.player.runPhase += dt * 16;
   state.score += dt * 10;
   state.timeLeft = Math.max(0, state.timeLeft - dt);
@@ -206,6 +210,9 @@ function update(dt) {
   }
 
   const prevY = player.y;
+  if (state.wasOnTrain) {
+    player.x += deltaSurge;
+  }
   player.x = Math.max(player.minX, Math.min(player.maxX, player.x + player.vx * dt));
 
   // Gravity and jumping
@@ -213,16 +220,19 @@ function update(dt) {
   player.y += player.vy * dt;
   player.onGround = false;
 
-  // Check landing on train car roofs when falling
+  // Precise landing detection across train car platforms of different heights
   let landedOnTrain = false;
   if (player.vy >= 0) {
-    const platforms = getTrainPlatforms();
+    const footHalfW = 8;
+    const footLeft = player.x - footHalfW;
+    const footRight = player.x + footHalfW;
+    const platforms = getTrainPlatforms().sort((a, b) => a.y - b.y);
 
     for (const platform of platforms) {
       if (
-        player.x >= platform.x &&
-        player.x <= platform.x + platform.width &&
-        prevY <= platform.y + 6 &&
+        footRight >= platform.x &&
+        footLeft <= platform.x + platform.width &&
+        prevY <= platform.y + 8 &&
         player.y >= platform.y
       ) {
         player.y = platform.y;
