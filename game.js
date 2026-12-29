@@ -50,6 +50,21 @@ const SoundFX = {
     osc.start();
     osc.stop(this.ctx.currentTime + 0.15);
   },
+  playCoin() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, now);
+    osc.frequency.setValueAtTime(1174.66, now + 0.06);
+    gain.gain.setValueAtTime(0.12, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.18);
+  },
   playCollision() {
     if (!this.ctx) return;
     const osc = this.ctx.createOscillator();
@@ -121,7 +136,9 @@ const state = {
   smokePuffs: [],
   particles: [],
   obstacles: [],
+  coins: [],
   obstacleTimer: 1.5,
+  coinTimer: 1.0,
   player: {
     x: 520,
     y: TRACK_Y,
@@ -133,6 +150,7 @@ const state = {
     jumpForce: -560,
     gravity: 1400,
     onGround: true,
+    slideTimer: 0,
     minX: 48,
     maxX: GAME_WIDTH - 40,
     width: 24,
@@ -215,13 +233,16 @@ function loadLevel(levelNumber) {
   state.timeLeft = 60;
   state.speed = levelNumber === 2 ? 390 : 280;
   state.obstacles = [];
+  state.coins = [];
   state.particles = [];
   state.shakeTime = 0;
   state.obstacleTimer = levelNumber === 2 ? 0.75 : 1.1;
+  state.coinTimer = 0.8;
   state.player.x = 520;
   state.player.y = TRACK_Y;
   state.player.vx = 0;
   state.player.vy = 0;
+  state.player.slideTimer = 0;
   state.player.onGround = true;
   scoreEl.textContent = "0";
   timerEl.textContent = "60";
@@ -270,13 +291,21 @@ window.addEventListener("keydown", (event) => {
       spawnParticles(state.player.x, state.player.y, "#cbd5e1", 6);
     }
   }
-  if ((event.code === "ArrowUp" || event.code === "KeyW") && state.started) {
+  if ((event.code === "ArrowUp" || event.code === "KeyW") && state.started && !state.paused) {
     event.preventDefault();
     if (state.player.onGround) {
       state.player.vy = state.player.jumpForce;
       state.player.onGround = false;
+      state.player.slideTimer = 0;
       SoundFX.playJump();
       spawnParticles(state.player.x, state.player.y, "#cbd5e1", 6);
+    }
+  }
+  if ((event.code === "ArrowDown" || event.code === "KeyS") && state.started && !state.paused) {
+    event.preventDefault();
+    if (state.player.onGround && state.player.slideTimer <= 0) {
+      state.player.slideTimer = 0.55;
+      spawnParticles(state.player.x, state.player.y, "#94a3b8", 5);
     }
   }
   if (event.code === "KeyP" || event.code === "Escape") {
@@ -374,6 +403,10 @@ function update(dt) {
 
   // Smooth horizontal player movement
   const { player, input } = state;
+  if (player.slideTimer > 0) {
+    player.slideTimer = Math.max(0, player.slideTimer - dt);
+  }
+  const activeHeight = player.slideTimer > 0 ? 20 : player.height;
   const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
 
   if (moveDir !== 0) {
@@ -435,32 +468,41 @@ function update(dt) {
     player.onGround = true;
   }
 
-  // Spawn & update obstacles
+  // Spawn & update obstacles (prevent impossible overlapping spawns)
   state.obstacleTimer -= dt;
   if (state.obstacleTimer <= 0) {
-    const types = state.level === 2 ? ["crate", "barrel", "barrier", "drone"] : ["crate", "barrel", "barrier", "drone"];
-    const type = types[Math.floor(Math.random() * types.length)];
-    const sizes = {
-      crate: { width: 34, height: 34 },
-      barrel: { width: 26, height: 36 },
-      barrier: { width: 42, height: 38 },
-      drone: { width: 36, height: 22 },
-    };
-    state.obstacles.push({
-      type,
-      x: GAME_WIDTH + 40,
-      y: type === "drone" ? TRACK_Y - 28 : TRACK_Y,
-      baseY: TRACK_Y - 28,
-      width: sizes[type].width,
-      height: sizes[type].height,
-      phase: Math.random() * Math.PI * 2,
-      extraVx: type === "drone" ? 70 : type === "barrel" && state.level === 2 ? 45 : 0,
-    });
-    const elapsed = 60 - state.timeLeft;
-    state.obstacleTimer =
-      state.level === 2
-        ? Math.max(0.5, 0.95 - elapsed * 0.008) + Math.random() * 0.55
-        : Math.max(0.7, 1.4 - elapsed * 0.012) + Math.random() * 0.8;
+    const lastObs = state.obstacles[state.obstacles.length - 1];
+    const minSafeGap = state.level === 2 ? 230 : 270;
+    const canSpawn = !lastObs || GAME_WIDTH + 40 - lastObs.x >= minSafeGap;
+
+    if (canSpawn) {
+      const types =
+        state.level === 2
+          ? ["crate", "barrel", "barrier", "drone", "drone"]
+          : ["crate", "barrel", "barrier", "drone"];
+      const type = types[Math.floor(Math.random() * types.length)];
+      const sizes = {
+        crate: { width: 34, height: 34 },
+        barrel: { width: 26, height: 36 },
+        barrier: { width: 42, height: 38 },
+        drone: { width: 36, height: 22 },
+      };
+      state.obstacles.push({
+        type,
+        x: GAME_WIDTH + 40,
+        y: type === "drone" ? TRACK_Y - 30 : TRACK_Y,
+        baseY: TRACK_Y - 30,
+        width: sizes[type].width,
+        height: sizes[type].height,
+        phase: Math.random() * Math.PI * 2,
+        extraVx: type === "drone" ? 70 : type === "barrel" && state.level === 2 ? 45 : 0,
+      });
+      const elapsed = 60 - state.timeLeft;
+      state.obstacleTimer =
+        state.level === 2
+          ? Math.max(0.55, 0.95 - elapsed * 0.008) + Math.random() * 0.55
+          : Math.max(0.75, 1.4 - elapsed * 0.012) + Math.random() * 0.8;
+    }
   }
 
   for (let i = state.obstacles.length - 1; i >= 0; i--) {
@@ -476,7 +518,7 @@ function update(dt) {
     const halfW = 9;
     const pLeft = player.x - halfW;
     const pRight = player.x + halfW;
-    const pTop = player.y - player.height;
+    const pTop = player.y - activeHeight;
     const pBottom = player.y;
 
     const obsTop = obs.y - obs.height;
@@ -512,6 +554,48 @@ function update(dt) {
 
     if (obs.x + obs.width < -20) {
       state.obstacles.splice(i, 1);
+    }
+  }
+
+  // Spawn & update collectible coins
+  state.coinTimer -= dt;
+  if (state.coinTimer <= 0) {
+    const heights = [TRACK_Y - 22, TRACK_Y - 72, TRACK_Y - 96];
+    const coinY = heights[Math.floor(Math.random() * heights.length)];
+    state.coins.push({
+      x: GAME_WIDTH + 30,
+      y: coinY,
+      r: 10,
+      phase: Math.random() * Math.PI * 2,
+    });
+    state.coinTimer = 0.9 + Math.random() * 1.1;
+  }
+
+  for (let i = state.coins.length - 1; i >= 0; i--) {
+    const coin = state.coins[i];
+    coin.x -= state.speed * dt;
+    coin.phase += dt * 6;
+
+    const pLeft = player.x - 12;
+    const pRight = player.x + 12;
+    const pTop = player.y - activeHeight;
+    const pBottom = player.y;
+
+    if (
+      pRight > coin.x - coin.r &&
+      pLeft < coin.x + coin.r &&
+      pBottom > coin.y - coin.r &&
+      pTop < coin.y + coin.r
+    ) {
+      state.score += 25;
+      SoundFX.playCoin();
+      spawnParticles(coin.x, coin.y, "#facc15", 10);
+      state.coins.splice(i, 1);
+      continue;
+    }
+
+    if (coin.x + coin.r < -20) {
+      state.coins.splice(i, 1);
     }
   }
 
@@ -867,8 +951,51 @@ function drawTrain() {
   drawWheel(locoX + 120, TRACK_Y - 2, 11);
 }
 
+function drawCoins() {
+  for (const coin of state.coins) {
+    const scaleX = Math.max(0.25, Math.abs(Math.cos(coin.phase)));
+    ctx.save();
+    ctx.translate(coin.x, coin.y);
+    ctx.scale(scaleX, 1);
+
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath();
+    ctx.arc(0, 0, coin.r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#ca8a04";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = "#fef08a";
+    ctx.fillRect(-2, -5, 4, 10);
+    ctx.restore();
+  }
+}
+
 function drawPlayer() {
-  const { x, y, runPhase } = state.player;
+  const { x, y, runPhase, slideTimer } = state.player;
+  if (slideTimer > 0) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 18, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sliding body
+    ctx.fillStyle = "#f97316";
+    ctx.fillRect(-14, -14, 24, 11);
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(8, -10, 12, 6);
+    ctx.fillStyle = "#fde68a";
+    ctx.beginPath();
+    ctx.arc(-10, -18, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
   const stride = state.started ? Math.sin(runPhase) : 0;
   const bob = state.started ? Math.abs(Math.cos(runPhase)) * 3 : 0;
 
@@ -1112,6 +1239,7 @@ function render() {
   drawTracks();
   drawTrain();
   drawObstacles();
+  drawCoins();
   drawPlayer();
   drawParticles();
   ctx.restore();
