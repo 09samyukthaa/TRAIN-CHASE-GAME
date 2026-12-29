@@ -21,6 +21,13 @@ const state = {
   wheelAngle: 0,
   trainBobPhase: 0,
   smokePuffs: [],
+  player: {
+    x: 520,
+    y: TRACK_Y,
+    width: 24,
+    height: 40,
+    runPhase: 0,
+  },
   lastTime: 0,
 };
 
@@ -63,6 +70,7 @@ function update(dt) {
   state.poleOffset = (state.poleOffset + state.speed * 0.78 * dt) % 220;
   state.wheelAngle = (state.wheelAngle + (state.speed / 12) * dt) % (Math.PI * 2);
   state.trainBobPhase += dt * 14;
+  state.player.runPhase += dt * 16;
   state.score += dt * 10;
 
   // Spawn & update chimney smoke puffs
@@ -357,6 +365,81 @@ function drawTrain() {
   drawWheel(locoX + 120, TRACK_Y - 2, 11);
 }
 
+function drawPlayer() {
+  const { x, y, runPhase } = state.player;
+  const stride = state.started ? Math.sin(runPhase) : 0;
+  const bob = state.started ? Math.abs(Math.cos(runPhase)) * 3 : 0;
+
+  ctx.save();
+  ctx.translate(x, y - bob);
+
+  // Ground shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+  ctx.beginPath();
+  ctx.ellipse(0, bob, 14, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Back leg
+  ctx.strokeStyle = "#1e293b";
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(0, -14);
+  ctx.lineTo(-stride * 10, -2);
+  ctx.stroke();
+
+  // Back arm
+  ctx.strokeStyle = "#ea580c";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(0, -26);
+  ctx.lineTo(stride * 9, -17);
+  ctx.stroke();
+
+  // Torso (jacket)
+  ctx.fillStyle = "#f97316";
+  ctx.fillRect(-6, -30, 12, 17);
+
+  // Trailing scarf
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-4, -29);
+  ctx.quadraticCurveTo(-14, -31 + stride * 2, -22, -26 - stride * 2);
+  ctx.stroke();
+
+  // Front leg
+  ctx.strokeStyle = "#334155";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(0, -14);
+  ctx.lineTo(stride * 10, -2);
+  ctx.stroke();
+
+  // Head
+  ctx.fillStyle = "#fde68a";
+  ctx.beginPath();
+  ctx.arc(1, -37, 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Cap / hair
+  ctx.fillStyle = "#0f172a";
+  ctx.beginPath();
+  ctx.arc(0, -39, 7, Math.PI, 0);
+  ctx.fill();
+  ctx.fillRect(0, -40, 10, 3);
+
+  // Front arm
+  ctx.strokeStyle = "#fb923c";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(0, -26);
+  ctx.lineTo(-stride * 9, -17);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 function drawStartOverlay() {
   if (state.started) {
     return;
@@ -380,6 +463,7 @@ function render() {
   drawBackground();
   drawTracks();
   drawTrain();
+  drawPlayer();
   drawStartOverlay();
 }
 
