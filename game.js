@@ -11,6 +11,8 @@ const GROUND_Y = GAME_HEIGHT - 95;
 const TRACK_Y = GROUND_Y + 12;
 const LEVEL_1_TARGET_SCORE = 300;
 const LEVEL_2_TARGET_SCORE = 600;
+const LEVEL_1_TARGET_HOPS = 3;
+const LEVEL_2_TARGET_HOPS = 5;
 
 const state = {
   level: 1,
@@ -18,6 +20,8 @@ const state = {
   gameOver: false,
   won: false,
   score: 0,
+  carHops: 0,
+  wasOnTrain: false,
   timeLeft: 60,
   speed: 260,
   trackOffset: 0,
@@ -73,6 +77,8 @@ function loadLevel(levelNumber) {
   state.won = false;
   state.started = true;
   state.score = 0;
+  state.carHops = 0;
+  state.wasOnTrain = false;
   state.timeLeft = 60;
   state.speed = levelNumber === 2 ? 360 : 260;
   state.obstacles = [];
@@ -170,7 +176,8 @@ function update(dt) {
   speedEl.textContent = Math.round(state.speed * 0.35);
 
   const targetScore = state.level === 2 ? LEVEL_2_TARGET_SCORE : LEVEL_1_TARGET_SCORE;
-  if (state.score >= targetScore) {
+  const targetHops = state.level === 2 ? LEVEL_2_TARGET_HOPS : LEVEL_1_TARGET_HOPS;
+  if (state.score >= targetScore && state.carHops >= targetHops) {
     state.won = true;
     state.gameOver = true;
     return;
@@ -207,6 +214,7 @@ function update(dt) {
   player.onGround = false;
 
   // Check landing on train car roofs when falling
+  let landedOnTrain = false;
   if (player.vy >= 0) {
     const platforms = getTrainPlatforms();
 
@@ -220,10 +228,15 @@ function update(dt) {
         player.y = platform.y;
         player.vy = 0;
         player.onGround = true;
+        landedOnTrain = true;
+        if (!state.wasOnTrain) {
+          state.carHops += 1;
+        }
         break;
       }
     }
   }
+  state.wasOnTrain = landedOnTrain;
 
   // Ground landing
   if (player.y >= TRACK_Y) {
@@ -794,17 +807,33 @@ function drawObstacles() {
 }
 
 function drawCanvasHUD() {
-  ctx.save();
-  ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
-  ctx.fillRect(16, 16, 150, 36);
-  ctx.fillRect(GAME_WIDTH - 166, 16, 150, 36);
+  const targetScore = state.level === 2 ? LEVEL_2_TARGET_SCORE : LEVEL_1_TARGET_SCORE;
+  const targetHops = state.level === 2 ? LEVEL_2_TARGET_HOPS : LEVEL_1_TARGET_HOPS;
+  const scoreDone = state.score >= targetScore;
+  const hopsDone = state.carHops >= targetHops;
 
-  ctx.font = "bold 16px Segoe UI, sans-serif";
+  ctx.save();
+  ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
+  ctx.fillRect(16, 16, 250, 56);
+  ctx.fillRect(GAME_WIDTH - 156, 16, 140, 36);
+
+  ctx.font = "bold 15px Segoe UI, sans-serif";
   ctx.textBaseline = "middle";
 
   ctx.textAlign = "left";
-  ctx.fillStyle = "#38bdf8";
-  ctx.fillText(`LVL ${state.level} | SCORE: ${Math.floor(state.score)}`, 28, 34);
+  ctx.fillStyle = scoreDone ? "#4ade80" : "#38bdf8";
+  ctx.fillText(
+    `LVL ${state.level} | SCORE: ${Math.floor(state.score)} / ${targetScore}${scoreDone ? " ✓" : ""}`,
+    26,
+    32
+  );
+
+  ctx.fillStyle = hopsDone ? "#4ade80" : "#facc15";
+  ctx.fillText(
+    `CAR HOPS: ${Math.min(state.carHops, targetHops)} / ${targetHops}${hopsDone ? " ✓" : ""}`,
+    26,
+    56
+  );
 
   ctx.textAlign = "right";
   ctx.fillStyle = state.timeLeft <= 10 ? "#f87171" : "#facc15";
