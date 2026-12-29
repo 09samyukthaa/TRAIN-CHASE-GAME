@@ -81,9 +81,9 @@ function loadLevel(levelNumber) {
   state.carHops = 0;
   state.wasOnTrain = false;
   state.timeLeft = 60;
-  state.speed = levelNumber === 2 ? 360 : 260;
+  state.speed = levelNumber === 2 ? 390 : 280;
   state.obstacles = [];
-  state.obstacleTimer = levelNumber === 2 ? 0.9 : 1.5;
+  state.obstacleTimer = levelNumber === 2 ? 0.75 : 1.1;
   state.player.x = 520;
   state.player.y = TRACK_Y;
   state.player.vx = 0;
@@ -174,6 +174,9 @@ function update(dt) {
   state.player.runPhase += dt * 16;
   state.score += dt * 10;
   state.timeLeft = Math.max(0, state.timeLeft - dt);
+  const elapsed = 60 - state.timeLeft;
+  const baseSpeed = state.level === 2 ? 390 : 280;
+  state.speed = baseSpeed + elapsed * 2.5;
 
   scoreEl.textContent = Math.floor(state.score);
   timerEl.textContent = Math.ceil(state.timeLeft);
@@ -276,8 +279,11 @@ function update(dt) {
       phase: Math.random() * Math.PI * 2,
       extraVx: type === "drone" ? 70 : type === "barrel" && state.level === 2 ? 45 : 0,
     });
+    const elapsed = 60 - state.timeLeft;
     state.obstacleTimer =
-      state.level === 2 ? 0.85 + Math.random() * 0.9 : 1.4 + Math.random() * 1.4;
+      state.level === 2
+        ? Math.max(0.5, 0.95 - elapsed * 0.008) + Math.random() * 0.55
+        : Math.max(0.7, 1.4 - elapsed * 0.012) + Math.random() * 0.8;
   }
 
   for (let i = state.obstacles.length - 1; i >= 0; i--) {
