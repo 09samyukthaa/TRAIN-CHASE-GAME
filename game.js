@@ -314,6 +314,11 @@ window.addEventListener("keyup", (event) => {
   }
 });
 
+window.addEventListener("blur", () => {
+  state.input.left = false;
+  state.input.right = false;
+});
+
 canvas.addEventListener("click", startGame);
 
 function update(dt) {
@@ -510,8 +515,8 @@ function update(dt) {
     }
   }
 
-  // Spawn & update chimney smoke puffs
-  if (Math.random() < dt * 8) {
+  // Spawn & update chimney smoke puffs (capped for performance)
+  if (state.smokePuffs.length < 40 && Math.random() < dt * 8) {
     state.smokePuffs.push({
       x: 416,
       y: TRACK_Y - 82,
@@ -538,19 +543,19 @@ function update(dt) {
   speedEl.textContent = Math.round(state.speed * 0.35);
 }
 
+const skyGradLvl1 = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+skyGradLvl1.addColorStop(0, "#0b1120");
+skyGradLvl1.addColorStop(0.55, "#1e293b");
+skyGradLvl1.addColorStop(1, "#334155");
+
+const skyGradLvl2 = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+skyGradLvl2.addColorStop(0, "#1e1b4b");
+skyGradLvl2.addColorStop(0.55, "#4c1d95");
+skyGradLvl2.addColorStop(1, "#7c2d12");
+
 function drawBackground() {
-  // Sky gradient (Level 1: night sky, Level 2: twilight storm sky)
-  const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-  if (state.level === 2) {
-    sky.addColorStop(0, "#1e1b4b");
-    sky.addColorStop(0.55, "#4c1d95");
-    sky.addColorStop(1, "#7c2d12");
-  } else {
-    sky.addColorStop(0, "#0b1120");
-    sky.addColorStop(0.55, "#1e293b");
-    sky.addColorStop(1, "#334155");
-  }
-  ctx.fillStyle = sky;
+  // Sky gradient (cached for performance)
+  ctx.fillStyle = state.level === 2 ? skyGradLvl2 : skyGradLvl1;
   ctx.fillRect(0, 0, GAME_WIDTH, GROUND_Y);
 
   // Stars
