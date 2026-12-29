@@ -14,6 +14,79 @@ const LEVEL_2_TARGET_SCORE = 600;
 const LEVEL_1_TARGET_HOPS = 3;
 const LEVEL_2_TARGET_HOPS = 5;
 
+const SoundFX = {
+  ctx: null,
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        this.ctx = new AudioCtx();
+      }
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume();
+    }
+  },
+  playJump() {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(220, this.ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(520, this.ctx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.14, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.15);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + 0.15);
+  },
+  playCollision() {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(140, this.ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(45, this.ctx.currentTime + 0.18);
+    gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.19);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + 0.19);
+  },
+  playTrainChug() {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(75, this.ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(42, this.ctx.currentTime + 0.08);
+    gain.gain.setValueAtTime(0.06, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.09);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + 0.09);
+  },
+  playWhistle() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    for (const freq of [440, 554.37]) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.45);
+    }
+  },
+};
+
 const state = {
   level: 1,
   started: false,
@@ -33,7 +106,10 @@ const state = {
   trainBobPhase: 0,
   trainSwayPhase: 0,
   prevTrainSurge: 0,
+  chugTimer: 0,
+  shakeTime: 0,
   smokePuffs: [],
+  particles: [],
   obstacles: [],
   obstacleTimer: 1.5,
   player: {
@@ -72,6 +148,20 @@ const STARS = [
   { x: 840, y: 48, r: 1.5 },
 ];
 
+function spawnParticles(x, y, color, count = 8) {
+  for (let i = 0; i < count; i++) {
+    state.particles.push({
+      x,
+      y,
+      vx: (Math.random() - 0.5) * 160,
+      vy: -Math.random() * 120 - 20,
+      r: 2 + Math.random() * 3,
+      alpha: 1,
+      color,
+    });
+  }
+}
+
 function loadLevel(levelNumber) {
   state.level = levelNumber;
   state.gameOver = false;
@@ -83,6 +173,8 @@ function loadLevel(levelNumber) {
   state.timeLeft = 60;
   state.speed = levelNumber === 2 ? 390 : 280;
   state.obstacles = [];
+  state.particles = [];
+  state.shakeTime = 0;
   state.obstacleTimer = levelNumber === 2 ? 0.75 : 1.1;
   state.player.x = 520;
   state.player.y = TRACK_Y;
@@ -94,16 +186,19 @@ function loadLevel(levelNumber) {
 }
 
 function startGame() {
+  SoundFX.init();
   if (state.gameOver) {
     if (state.won && state.level === 1) {
       loadLevel(2);
     } else {
       loadLevel(state.level);
     }
+    SoundFX.playWhistle();
     return;
   }
   if (!state.started) {
     state.started = true;
+    SoundFX.playWhistle();
   }
 }
 
@@ -115,6 +210,8 @@ window.addEventListener("keydown", (event) => {
     } else if (state.player.onGround) {
       state.player.vy = state.player.jumpForce;
       state.player.onGround = false;
+      SoundFX.playJump();
+      spawnParticles(state.player.x, state.player.y, "#cbd5e1", 6);
     }
   }
   if ((event.code === "ArrowUp" || event.code === "KeyW") && state.started) {
@@ -122,6 +219,8 @@ window.addEventListener("keydown", (event) => {
     if (state.player.onGround) {
       state.player.vy = state.player.jumpForce;
       state.player.onGround = false;
+      SoundFX.playJump();
+      spawnParticles(state.player.x, state.player.y, "#cbd5e1", 6);
     }
   }
   if (event.code === "KeyR" && state.started) {
@@ -168,6 +267,14 @@ function update(dt) {
   state.wheelAngle = (state.wheelAngle + (state.speed / 12) * dt) % (Math.PI * 2);
   state.trainBobPhase += dt * 14;
   state.trainSwayPhase += dt * 1.8;
+  state.chugTimer -= dt;
+  if (state.chugTimer <= 0) {
+    SoundFX.playTrainChug();
+    state.chugTimer = Math.max(0.14, 0.28 - (state.speed - 280) * 0.0004);
+  }
+  if (state.shakeTime > 0) {
+    state.shakeTime = Math.max(0, state.shakeTime - dt);
+  }
   const currentSurge = Math.sin(state.trainSwayPhase) * 10;
   const deltaSurge = currentSurge - state.prevTrainSurge;
   state.prevTrainSurge = currentSurge;
@@ -244,6 +351,7 @@ function update(dt) {
         landedOnTrain = true;
         if (!state.wasOnTrain) {
           state.carHops += 1;
+          spawnParticles(player.x, player.y, "#facc15", 8);
         }
         break;
       }
@@ -323,6 +431,11 @@ function update(dt) {
           player.x = Math.max(player.minX, obs.x - halfW);
         } else {
           player.x = Math.min(player.maxX, obsRight + halfW);
+        }
+        if (Math.abs(player.vx) > 20) {
+          SoundFX.playCollision();
+          state.shakeTime = 0.14;
+          spawnParticles(player.x, player.y - 16, "#f87171", 10);
         }
         player.vx = 0;
       }
@@ -907,13 +1020,32 @@ function drawStartOverlay() {
   ctx.fillText("Press SPACE or Click to Start", GAME_WIDTH / 2, GAME_HEIGHT / 2 + 20);
 }
 
+function drawParticles() {
+  for (const p of state.particles) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.alpha);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 function render() {
   ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  ctx.save();
+  if (state.shakeTime > 0) {
+    const mag = 4;
+    ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+  }
   drawBackground();
   drawTracks();
   drawTrain();
   drawObstacles();
   drawPlayer();
+  drawParticles();
+  ctx.restore();
   drawCanvasHUD();
   drawStartOverlay();
 }
