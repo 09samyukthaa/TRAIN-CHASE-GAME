@@ -282,6 +282,7 @@ function update(dt) {
 
   for (let i = state.obstacles.length - 1; i >= 0; i--) {
     const obs = state.obstacles[i];
+    const prevObsTop = obs.y - obs.height;
     obs.phase += dt * 4.5;
     obs.x -= (state.speed + obs.extraVx) * dt;
     if (obs.type === "drone") {
@@ -289,7 +290,7 @@ function update(dt) {
     }
 
     // Player vs obstacle collision (prevent passing through, allow landing on top)
-    const halfW = player.width / 2;
+    const halfW = 9;
     const pLeft = player.x - halfW;
     const pRight = player.x + halfW;
     const pTop = player.y - player.height;
@@ -299,20 +300,23 @@ function update(dt) {
     const obsRight = obs.x + obs.width;
 
     if (pRight > obs.x && pLeft < obsRight && pBottom > obsTop && pTop < obs.y) {
-      if (player.vy >= 0 && prevY <= obsTop + 10) {
-        // Land on top of obstacle
+      if (player.vy >= 0 && prevY <= prevObsTop + 10) {
+        // Land on top of static or moving obstacle
         player.y = obsTop;
         player.vy = 0;
         player.onGround = true;
-        player.x = Math.max(player.minX, player.x - state.speed * dt);
+        player.x = Math.max(
+          player.minX,
+          Math.min(player.maxX, player.x - (state.speed + obs.extraVx) * dt)
+        );
       } else {
         // Push player out horizontally so they cannot pass through
         const overlapLeft = pRight - obs.x;
         const overlapRight = obsRight - pLeft;
         if (overlapLeft < overlapRight) {
-          player.x = obs.x - halfW;
+          player.x = Math.max(player.minX, obs.x - halfW);
         } else {
-          player.x = obsRight + halfW;
+          player.x = Math.min(player.maxX, obsRight + halfW);
         }
         player.vx = 0;
       }
