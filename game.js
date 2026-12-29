@@ -10,8 +10,10 @@ const GAME_HEIGHT = canvas.height;
 const GROUND_Y = GAME_HEIGHT - 95;
 const TRACK_Y = GROUND_Y + 12;
 const LEVEL_1_TARGET_SCORE = 300;
+const LEVEL_2_TARGET_SCORE = 600;
 
 const state = {
+  level: 1,
   started: false,
   gameOver: false,
   won: false,
@@ -64,22 +66,32 @@ const STARS = [
   { x: 840, y: 48, r: 1.5 },
 ];
 
+function loadLevel(levelNumber) {
+  state.level = levelNumber;
+  state.gameOver = false;
+  state.won = false;
+  state.started = true;
+  state.score = 0;
+  state.timeLeft = 60;
+  state.speed = levelNumber === 2 ? 360 : 260;
+  state.obstacles = [];
+  state.obstacleTimer = levelNumber === 2 ? 0.9 : 1.5;
+  state.player.x = 520;
+  state.player.y = TRACK_Y;
+  state.player.vx = 0;
+  state.player.vy = 0;
+  state.player.onGround = true;
+  scoreEl.textContent = "0";
+  timerEl.textContent = "60";
+}
+
 function startGame() {
   if (state.gameOver) {
-    state.gameOver = false;
-    state.won = false;
-    state.started = true;
-    state.score = 0;
-    state.timeLeft = 60;
-    state.obstacles = [];
-    state.obstacleTimer = 1.5;
-    state.player.x = 520;
-    state.player.y = TRACK_Y;
-    state.player.vx = 0;
-    state.player.vy = 0;
-    state.player.onGround = true;
-    scoreEl.textContent = "0";
-    timerEl.textContent = "60";
+    if (state.won && state.level === 1) {
+      loadLevel(2);
+    } else {
+      loadLevel(state.level);
+    }
     return;
   }
   if (!state.started) {
@@ -155,7 +167,8 @@ function update(dt) {
   timerEl.textContent = Math.ceil(state.timeLeft);
   speedEl.textContent = Math.round(state.speed * 0.35);
 
-  if (state.score >= LEVEL_1_TARGET_SCORE) {
+  const targetScore = state.level === 2 ? LEVEL_2_TARGET_SCORE : LEVEL_1_TARGET_SCORE;
+  if (state.score >= targetScore) {
     state.won = true;
     state.gameOver = true;
     return;
@@ -240,7 +253,8 @@ function update(dt) {
       width: sizes[type].width,
       height: sizes[type].height,
     });
-    state.obstacleTimer = 1.4 + Math.random() * 1.4;
+    state.obstacleTimer =
+      state.level === 2 ? 0.85 + Math.random() * 0.9 : 1.4 + Math.random() * 1.4;
   }
 
   for (let i = state.obstacles.length - 1; i >= 0; i--) {
@@ -311,11 +325,17 @@ function update(dt) {
 }
 
 function drawBackground() {
-  // Sky gradient
+  // Sky gradient (Level 1: night sky, Level 2: twilight storm sky)
   const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-  sky.addColorStop(0, "#0b1120");
-  sky.addColorStop(0.55, "#1e293b");
-  sky.addColorStop(1, "#334155");
+  if (state.level === 2) {
+    sky.addColorStop(0, "#1e1b4b");
+    sky.addColorStop(0.55, "#4c1d95");
+    sky.addColorStop(1, "#7c2d12");
+  } else {
+    sky.addColorStop(0, "#0b1120");
+    sky.addColorStop(0.55, "#1e293b");
+    sky.addColorStop(1, "#334155");
+  }
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, GAME_WIDTH, GROUND_Y);
 
@@ -351,17 +371,27 @@ function drawBackground() {
     ctx.fill();
   }
 
-  // Distant mountains (far parallax)
-  ctx.fillStyle = "#172033";
-  for (let x = -state.mountainOffset; x < GAME_WIDTH + 300; x += 300) {
-    ctx.beginPath();
-    ctx.moveTo(x, GROUND_Y);
-    ctx.lineTo(x + 95, GROUND_Y - 125);
-    ctx.lineTo(x + 195, GROUND_Y - 45);
-    ctx.lineTo(x + 255, GROUND_Y - 95);
-    ctx.lineTo(x + 300, GROUND_Y);
-    ctx.closePath();
-    ctx.fill();
+  // Far parallax: Level 1 mountains, Level 2 industrial city skyline
+  if (state.level === 2) {
+    ctx.fillStyle = "#1e1b4b";
+    for (let x = -state.mountainOffset; x < GAME_WIDTH + 300; x += 300) {
+      ctx.fillRect(x + 10, GROUND_Y - 110, 48, 110);
+      ctx.fillRect(x + 68, GROUND_Y - 150, 56, 150);
+      ctx.fillRect(x + 135, GROUND_Y - 85, 42, 85);
+      ctx.fillRect(x + 190, GROUND_Y - 130, 62, 130);
+    }
+  } else {
+    ctx.fillStyle = "#172033";
+    for (let x = -state.mountainOffset; x < GAME_WIDTH + 300; x += 300) {
+      ctx.beginPath();
+      ctx.moveTo(x, GROUND_Y);
+      ctx.lineTo(x + 95, GROUND_Y - 125);
+      ctx.lineTo(x + 195, GROUND_Y - 45);
+      ctx.lineTo(x + 255, GROUND_Y - 95);
+      ctx.lineTo(x + 300, GROUND_Y);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
 
   // Rolling hills & treeline (mid parallax)
@@ -375,27 +405,44 @@ function drawBackground() {
     ctx.fill();
   }
 
-  // Utility poles & overhead wires (near parallax)
+  // Near parallax: Level 1 utility poles, Level 2 signal gantries & bridge girders
   ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
   ctx.lineWidth = 1.5;
   for (let x = -state.poleOffset; x < GAME_WIDTH + 220; x += 220) {
-    // Pole
-    ctx.fillStyle = "#334155";
-    ctx.fillRect(x, GROUND_Y - 110, 6, 110);
-    ctx.fillRect(x - 10, GROUND_Y - 102, 26, 4);
+    if (state.level === 2) {
+      // Steel signal gantry
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(x, GROUND_Y - 140, 8, 140);
+      ctx.fillRect(x - 18, GROUND_Y - 132, 44, 6);
 
-    // Sagging wire to next pole
-    ctx.beginPath();
-    ctx.moveTo(x + 3, GROUND_Y - 100);
-    ctx.quadraticCurveTo(x + 113, GROUND_Y - 82, x + 223, GROUND_Y - 100);
-    ctx.stroke();
+      // Signal lights (red & green)
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.arc(x - 8, GROUND_Y - 122, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#22c55e";
+      ctx.beginPath();
+      ctx.arc(x + 16, GROUND_Y - 122, 4, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Pole
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(x, GROUND_Y - 110, 6, 110);
+      ctx.fillRect(x - 10, GROUND_Y - 102, 26, 4);
 
-    // Roadside bush
-    ctx.fillStyle = "#14532d";
-    ctx.beginPath();
-    ctx.arc(x + 85, GROUND_Y - 4, 14, Math.PI, 0);
-    ctx.arc(x + 102, GROUND_Y - 4, 18, Math.PI, 0);
-    ctx.fill();
+      // Sagging wire to next pole
+      ctx.beginPath();
+      ctx.moveTo(x + 3, GROUND_Y - 100);
+      ctx.quadraticCurveTo(x + 113, GROUND_Y - 82, x + 223, GROUND_Y - 100);
+      ctx.stroke();
+
+      // Roadside bush
+      ctx.fillStyle = "#14532d";
+      ctx.beginPath();
+      ctx.arc(x + 85, GROUND_Y - 4, 14, Math.PI, 0);
+      ctx.arc(x + 102, GROUND_Y - 4, 18, Math.PI, 0);
+      ctx.fill();
+    }
   }
 
   // Ground & embankment
@@ -710,7 +757,7 @@ function drawCanvasHUD() {
 
   ctx.textAlign = "left";
   ctx.fillStyle = "#38bdf8";
-  ctx.fillText(`SCORE: ${Math.floor(state.score)}`, 28, 34);
+  ctx.fillText(`LVL ${state.level} | SCORE: ${Math.floor(state.score)}`, 28, 34);
 
   ctx.textAlign = "right";
   ctx.fillStyle = state.timeLeft <= 10 ? "#f87171" : "#facc15";
@@ -726,11 +773,12 @@ function drawStartOverlay() {
     ctx.textAlign = "center";
     ctx.fillStyle = state.won ? "#4ade80" : "#f87171";
     ctx.font = "bold 36px Segoe UI, sans-serif";
-    ctx.fillText(
-      state.won ? "LEVEL 1 COMPLETE!" : "TIME'S UP! YOU LOSE",
-      GAME_WIDTH / 2,
-      GAME_HEIGHT / 2 - 30
-    );
+    const title = state.won
+      ? state.level === 1
+        ? "LEVEL 1 COMPLETE!"
+        : "YOU BEAT LEVEL 2!"
+      : "TIME'S UP! YOU LOSE";
+    ctx.fillText(title, GAME_WIDTH / 2, GAME_HEIGHT / 2 - 30);
 
     ctx.fillStyle = "#38bdf8";
     ctx.font = "bold 22px Segoe UI, sans-serif";
@@ -738,7 +786,11 @@ function drawStartOverlay() {
 
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "18px Segoe UI, sans-serif";
-    ctx.fillText("Press SPACE, R, or Click to Restart", GAME_WIDTH / 2, GAME_HEIGHT / 2 + 44);
+    const prompt =
+      state.won && state.level === 1
+        ? "Press SPACE or Click for Level 2"
+        : "Press SPACE, R, or Click to Restart";
+    ctx.fillText(prompt, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 44);
     return;
   }
 
