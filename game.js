@@ -25,10 +25,14 @@ const state = {
     x: 520,
     y: TRACK_Y,
     vx: 0,
+    vy: 0,
     speed: 240,
     accel: 1600,
     friction: 1200,
-    minX: 470,
+    jumpForce: -520,
+    gravity: 1400,
+    onGround: true,
+    minX: 48,
     maxX: GAME_WIDTH - 40,
     width: 24,
     height: 40,
@@ -62,7 +66,19 @@ function startGame() {
 window.addEventListener("keydown", (event) => {
   if (event.code === "Space") {
     event.preventDefault();
-    startGame();
+    if (!state.started) {
+      startGame();
+    } else if (state.player.onGround) {
+      state.player.vy = state.player.jumpForce;
+      state.player.onGround = false;
+    }
+  }
+  if ((event.code === "ArrowUp" || event.code === "KeyW") && state.started) {
+    event.preventDefault();
+    if (state.player.onGround) {
+      state.player.vy = state.player.jumpForce;
+      state.player.onGround = false;
+    }
   }
   if (event.code === "ArrowLeft" || event.code === "KeyA") {
     event.preventDefault();
@@ -116,7 +132,45 @@ function update(dt) {
     }
   }
 
+  const prevY = player.y;
   player.x = Math.max(player.minX, Math.min(player.maxX, player.x + player.vx * dt));
+
+  // Gravity and jumping
+  player.vy += player.gravity * dt;
+  player.y += player.vy * dt;
+  player.onGround = false;
+
+  // Check landing on train car roofs when falling
+  if (player.vy >= 0) {
+    const bob = Math.sin(state.trainBobPhase) * 1.4;
+    const platforms = [
+      { x: 42, width: 110, y: TRACK_Y - 59 + bob },
+      { x: 166, width: 110, y: TRACK_Y - 59 + bob },
+      { x: 290, width: 142, y: TRACK_Y - 58 + bob },
+      { x: 293, width: 60, y: TRACK_Y - 86 + bob },
+    ];
+
+    for (const platform of platforms) {
+      if (
+        player.x >= platform.x &&
+        player.x <= platform.x + platform.width &&
+        prevY <= platform.y + 6 &&
+        player.y >= platform.y
+      ) {
+        player.y = platform.y;
+        player.vy = 0;
+        player.onGround = true;
+        break;
+      }
+    }
+  }
+
+  // Ground landing
+  if (player.y >= TRACK_Y) {
+    player.y = TRACK_Y;
+    player.vy = 0;
+    player.onGround = true;
+  }
 
   // Spawn & update chimney smoke puffs
   if (Math.random() < dt * 8) {
