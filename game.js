@@ -2,6 +2,7 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 const scoreEl = document.getElementById("scoreValue");
+const coinEl = document.getElementById("coinValue");
 const timerEl = document.getElementById("timerValue");
 const speedEl = document.getElementById("speedValue");
 
@@ -118,6 +119,7 @@ const state = {
   gameOver: false,
   won: false,
   score: 0,
+  coinsCollected: 0,
   carHops: 0,
   wasOnTrain: false,
   timeLeft: 60,
@@ -228,6 +230,7 @@ function loadLevel(levelNumber) {
   state.paused = false;
   state.started = true;
   state.score = 0;
+  state.coinsCollected = 0;
   state.carHops = 0;
   state.wasOnTrain = false;
   state.timeLeft = 60;
@@ -245,6 +248,7 @@ function loadLevel(levelNumber) {
   state.player.slideTimer = 0;
   state.player.onGround = true;
   scoreEl.textContent = "0";
+  coinEl.textContent = "0";
   timerEl.textContent = "60";
   btnPauseEl.textContent = "Pause";
   mainMenuEl.classList.add("hidden");
@@ -539,7 +543,14 @@ function update(dt) {
         const overlapLeft = pRight - obs.x;
         const overlapRight = obsRight - pLeft;
         if (overlapLeft < overlapRight) {
-          player.x = Math.max(player.minX, obs.x - halfW);
+          if (obs.x - halfW < player.minX) {
+            SoundFX.playCollision();
+            state.won = false;
+            state.gameOver = true;
+            showResultOverlay();
+            return;
+          }
+          player.x = obs.x - halfW;
         } else {
           player.x = Math.min(player.maxX, obsRight + halfW);
         }
@@ -588,6 +599,9 @@ function update(dt) {
       pTop < coin.y + coin.r
     ) {
       state.score += 25;
+      state.coinsCollected += 1;
+      scoreEl.textContent = Math.floor(state.score);
+      coinEl.textContent = state.coinsCollected;
       SoundFX.playCoin();
       spawnParticles(coin.x, coin.y, "#facc15", 10);
       state.coins.splice(i, 1);
@@ -596,6 +610,17 @@ function update(dt) {
 
     if (coin.x + coin.r < -20) {
       state.coins.splice(i, 1);
+    }
+  }
+
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const p = state.particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 320 * dt;
+    p.alpha -= dt * 2.2;
+    if (p.alpha <= 0) {
+      state.particles.splice(i, 1);
     }
   }
 
